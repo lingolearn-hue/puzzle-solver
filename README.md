@@ -15,4 +15,4 @@ The app has no build step and no runtime dependencies. Everything in `public/` c
 
 ## Publishing
 
-Every push to `main` runs the tests and publishes `public/` to GitHub Pages (`.github/workflows/pages.yml`). Once per repository: Settings → Pages → Source → "GitHub Actions".
+GitHub Pages publishes every push to `main` (Settings → Pages → "Deploy from a branch", `main`, `/`). The root `index.html` forwards to the app in `public/`; `.nojekyll` makes GitHub serve the files unchanged. Tests run separately and do not block publishing, so run `npm test` before pushing.
