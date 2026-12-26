@@ -1,0 +1,15 @@
+{
+  "name": "puzzle-solver",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/engine.test.mjs",
+    "bench": "node test/bench.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6"
+  }
+}
