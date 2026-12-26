@@ -185,9 +185,15 @@ const boxView = new Viewer($('cv-box'), {
     dx = Math.min(image.width - Math.max(...xs), Math.max(-Math.min(...xs), dx));
     dy = Math.min(image.height - Math.max(...ys), Math.max(-Math.min(...ys), dy));
     for (const i of ids) quad[i] = { x: quad[i].x + dx, y: quad[i].y + dy };
+    cropLabel();
   },
 });
 
+function cropLabel() {
+  const { quad, image: { width: w, height: h } } = S.crop;
+  const whole = quad.every((q, i) => Math.abs(q.x - (i % 3 ? w : 0)) < 1 && Math.abs(q.y - (i > 1 ? h : 0)) < 1);
+  $('crop-ok').textContent = whole ? 'Use whole photo' : 'Use selection';
+}
 function drawCrop(ctx, px) {
   const { quad, image } = S.crop, pts = quad.map((q) => [q.x, q.y]);
   ctx.beginPath(); ctx.rect(0, 0, image.width, image.height); trace(ctx, pts); ctx.fillStyle = '#131917b8'; ctx.fill('evenodd');
@@ -315,9 +321,9 @@ const readCount = () => { const n = Math.round(+$('count').value); return n >= 2
 $('add-box').onclick = () => guarded(async () => {
   const f = await pickFile(); if (!f) return;
   status('Opening photo…');
-  const { canvas, image } = await readImage(f, 2400), w = image.width, h = image.height, m = 0.08;
-  S.crop = { image, canvas, quad: [[m, m], [1 - m, m], [1 - m, 1 - m], [m, 1 - m]].map(([x, y]) => ({ x: x * w, y: y * h })) };
-  update(); boxView.set(canvas, 32); status(''); // the margin keeps corners off the screen edge, where phones catch swipes
+  const { canvas, image } = await readImage(f, 2400), w = image.width, h = image.height;
+  S.crop = { image, canvas, quad: [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ({ x, y })) }; // the whole photo until something is moved
+  cropLabel(); update(); boxView.set(canvas, 32); status(''); // the margin keeps corners off the screen edge, where phones catch swipes
 }, 'That photo could not be opened. Try a JPEG or PNG.');
 $('crop-cancel').onclick = () => { S.crop = null; boxView.img = null; update(); };
 $('crop-ok').onclick = () => guarded(async () => {
