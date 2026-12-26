@@ -1,7 +1,7 @@
 // Zoomable, pannable canvas: drag, pinch, wheel, double-tap. Coordinates passed out are image pixels.
 export class Viewer {
   constructor(canvas, { draw, tap, dragStart, drag }) {
-    Object.assign(this, { canvas, ctx: canvas.getContext('2d'), draw, tap, dragStart, drag, img: null, s: 1, x: 0, y: 0, min: 1 });
+    Object.assign(this, { canvas, ctx: canvas.getContext('2d'), draw, tap, dragStart, drag, img: null, s: 1, x: 0, y: 0, min: 1, margin: 12 });
     this.pointers = new Map();
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('pointerdown', (e) => this.down(e));
@@ -15,7 +15,7 @@ export class Viewer {
       e.preventDefault(); this.limit(); this.render();
     });
   }
-  set(img) { this.img = img; this.fit(); }
+  set(img, margin = 12) { this.img = img; this.margin = margin; this.pointers.clear(); this.fit(); }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
@@ -27,7 +27,7 @@ export class Viewer {
   }
   fit() {
     if (!this.img || !this.w) return;
-    this.min = Math.min((this.w - 24) / this.img.width, (this.h - 24) / this.img.height);
+    this.min = Math.min((this.w - 2 * this.margin) / this.img.width, (this.h - 2 * this.margin) / this.img.height);
     this.s = this.min; this.x = this.y = 0; this.limit(); this.render();
   }
   toImage(px, py) { return [(px - this.x) / this.s, (py - this.y) / this.s]; }
@@ -74,6 +74,7 @@ export class Viewer {
     if (!this.img) return;
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     cancelAnimationFrame(this.anim);
+    if (e.isPrimary) this.pointers.clear(); // a first finger is down, so older ones are gone even if we never heard
     this.pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
     if (this.pointers.size === 1) {
       this.start = [e.offsetX, e.offsetY]; this.moved = false;

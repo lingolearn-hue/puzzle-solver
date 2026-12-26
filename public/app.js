@@ -166,14 +166,25 @@ const boxView = new Viewer($('cv-box'), {
       .map((p) => [Math.hypot(p.result.candidates[0].x - x, p.result.candidates[0].y - y), p]).filter(([, p]) => close(p.result.candidates[0].x, p.result.candidates[0].y)).sort((a, b) => a[0] - b[0])[0];
     select(hit ? hit[1] : null);
   },
+  // Corners first, then sides, then the middle. Returns the indices of the corners to move.
   dragStart(x, y, px) {
     if (!S.crop) return null;
-    const d = S.crop.quad.map((q, i) => [Math.hypot(q.x - x, q.y - y), i]).sort((a, b) => a[0] - b[0])[0];
-    return d[0] < 48 * px ? d[1] : null;
+    const { quad } = S.crop, sides = quad.map((q, i) => [q, quad[(i + 1) % 4]]);
+    const room = Math.min(...sides.map(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y))); // keep targets apart when small
+    const corner = quad.map((q, i) => [Math.hypot(q.x - x, q.y - y), i]).sort((a, b) => a[0] - b[0])[0];
+    if (corner[0] < Math.max(22 * px, Math.min(56 * px, room * 0.3))) return [corner[1]];
+    const side = sides.map(([a, b], i) => {
+      const dx = b.x - a.x, dy = b.y - a.y, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return [Math.hypot(a.x + t * dx - x, a.y + t * dy - y), i];
+    }).sort((a, b) => a[0] - b[0])[0];
+    if (side[0] < Math.max(12 * px, Math.min(32 * px, room * 0.2))) return [side[1], (side[1] + 1) % 4];
+    return contains(quad.map((q) => [q.x, q.y]), x, y) ? [0, 1, 2, 3] : null;
   },
-  drag(i, dx, dy) {
-    const { quad, image } = S.crop;
-    quad[i] = { x: Math.min(image.width, Math.max(0, quad[i].x + dx)), y: Math.min(image.height, Math.max(0, quad[i].y + dy)) };
+  drag(ids, dx, dy) {
+    const { quad, image } = S.crop, xs = ids.map((i) => quad[i].x), ys = ids.map((i) => quad[i].y);
+    dx = Math.min(image.width - Math.max(...xs), Math.max(-Math.min(...xs), dx));
+    dy = Math.min(image.height - Math.max(...ys), Math.max(-Math.min(...ys), dy));
+    for (const i of ids) quad[i] = { x: quad[i].x + dx, y: quad[i].y + dy };
   },
 });
 
@@ -182,6 +193,12 @@ function drawCrop(ctx, px) {
   ctx.beginPath(); ctx.rect(0, 0, image.width, image.height); trace(ctx, pts); ctx.fillStyle = '#131917b8'; ctx.fill('evenodd');
   outline(ctx, px, pts, '#f0e3bd', [], 2.5);
   for (const [x, y] of pts) { ctx.beginPath(); ctx.arc(x, y, 15 * px, 0, 7); ctx.fillStyle = '#f0e3bd55'; ctx.fill(); ctx.lineWidth = 3 * px; ctx.strokeStyle = '#f0e3bd'; ctx.stroke(); }
+  ctx.lineCap = 'round'; ctx.lineWidth = 8 * px;
+  pts.forEach(([x, y], i) => { // grips on the sides
+    const [u, v] = pts[(i + 1) % 4], l = Math.hypot(u - x, v - y) || 1, k = Math.min(14 * px, l * 0.1) / l, mx = (x + u) / 2, my = (y + v) / 2;
+    ctx.beginPath(); ctx.moveTo(mx - (u - x) * k, my - (v - y) * k); ctx.lineTo(mx + (u - x) * k, my + (v - y) * k); ctx.stroke();
+  });
+  ctx.lineCap = 'butt';
 }
 
 function drawThumbs() {
@@ -300,7 +317,7 @@ $('add-box').onclick = () => guarded(async () => {
   status('Opening photo…');
   const { canvas, image } = await readImage(f, 2400), w = image.width, h = image.height, m = 0.08;
   S.crop = { image, canvas, quad: [[m, m], [1 - m, m], [1 - m, 1 - m], [m, 1 - m]].map(([x, y]) => ({ x: x * w, y: y * h })) };
-  boxView.set(canvas); status(''); update();
+  update(); boxView.set(canvas, 32); status(''); // the margin keeps corners off the screen edge, where phones catch swipes
 }, 'That photo could not be opened. Try a JPEG or PNG.');
 $('crop-cancel').onclick = () => { S.crop = null; boxView.img = null; update(); };
 $('crop-ok').onclick = () => guarded(async () => {
